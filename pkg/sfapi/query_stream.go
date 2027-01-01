@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,8 +21,7 @@ func (c *Client) QueryStream(ctx context.Context, soql string, tooling bool, onP
 	if tooling {
 		resource = c.queryPath("tooling/query")
 	}
-	path := fmt.Sprintf("/services/data/%s/%s/?q=%s", c.APIVersion, resource, url.QueryEscape(soql))
-	first, err := c.queryPage(ctx, path)
+	first, err := c.firstPage(ctx, resource, soql)
 	if err != nil {
 		return err
 	}

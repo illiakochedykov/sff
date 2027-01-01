@@ -50,8 +50,7 @@ func (c *Client) queryPath(resource string) string {
 // pages through composite/batch (when accelerate is set and there is more than
 // one page) or walks nextRecordsUrl serially.
 func (c *Client) queryResource(ctx context.Context, resource, soql string, accelerate bool) ([]json.RawMessage, int, error) {
-	path := fmt.Sprintf("/services/data/%s/%s/?q=%s", c.APIVersion, resource, url.QueryEscape(soql))
-	first, err := c.queryPage(ctx, path)
+	first, err := c.firstPage(ctx, resource, soql)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -67,6 +66,39 @@ func (c *Client) queryResource(ctx context.Context, resource, soql string, accel
 		return records, first.TotalSize, nil
 	}
 	return c.fetchPagesSerial(ctx, first)
+}
+
+// maxQueryURL is the longest request path sent as a plain GET. Salesforce answers
+// a URL somewhere above 18,000 characters with 414 URI Too Long.
+const maxQueryURL = 15000
+
+// firstPage runs a SOQL statement and returns its first page. A query too long
+// for a URL goes in the body of a composite/batch call with one subrequest,
+// where only the SOQL limit itself (100,000 characters) applies. Short ones stay
+// a GET, which is faster.
+func (c *Client) firstPage(ctx context.Context, resource, soql string) (QueryResult, error) {
+	q := "?q=" + url.QueryEscape(soql)
+	if path := fmt.Sprintf("/services/data/%s/%s/%s", c.APIVersion, resource, q); len(path) <= maxQueryURL {
+		return c.queryPage(ctx, path)
+	}
+	var page QueryResult
+	resp, err := c.CompositeBatch(ctx, BatchRequest{BatchRequests: []BatchSubrequest{
+		{Method: http.MethodGet, URL: c.APIVersion + "/" + resource + q},
+	}})
+	if err != nil {
+		return page, err
+	}
+	if len(resp.Results) != 1 {
+		return page, fmt.Errorf("composite/batch returned %d results for one query", len(resp.Results))
+	}
+	r := resp.Results[0]
+	if r.StatusCode != http.StatusOK {
+		return page, apiError(r.StatusCode, r.Result)
+	}
+	if err := json.Unmarshal(r.Result, &page); err != nil {
+		return page, fmt.Errorf("parse query response: %w", err)
+	}
+	return page, nil
 }
 
 // queryPage GETs a single query page (the initial query or a nextRecordsUrl).

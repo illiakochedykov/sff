@@ -149,6 +149,8 @@ in scripts that parse `.result.records`.
 
 **Large results.** Extra pages are fetched in parallel through the Composite
 Batch API (`-c/--concurrency`, default 10; Tooling queries paginate serially).
+A query too long for a URL (a big `IN (…)` list) goes through the same API by
+itself, up to Salesforce's limit of 100,000 characters.
 By default every format is **buffered**: all rows are fetched first, so columns and Parquet types come from the whole result. `--stream` switches JSON/CSV/Parquet to **streaming**: records are written page by page in
 order, so memory stays flat and the first rows appear as soon as the first page
 arrives — handy for big exports (`--csv -f big.csv`). The table needs every row
