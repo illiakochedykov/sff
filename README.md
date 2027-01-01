@@ -471,7 +471,7 @@ go get github.com/illiakochedykov/sff/pkg/sfapi
 | Package | What it gives you |
 |---|---|
 | `pkg/auth` | Resolve `sf`'s stored credentials (`auth.Resolve(alias)`, `""` = default org), Keychain decrypt, token refresh. |
-| `pkg/sfapi` | REST + Tooling client with auto-refresh on 401: `Query`, `QueryTooling`, `QueryStream` (ordered page-by-page callback, parallel composite pagination), `Describe`/`DescribeGlobal` (REST or Tooling), `ToolingDeploy`, plus `Columns`/`FlattenRecords`/`Field` record helpers. |
+| `pkg/sfapi` | REST + Tooling client with auto-refresh on 401: `Query`, `QueryTooling`, `QueryStream` (ordered page-by-page callback, parallel composite pagination), `QueryManyStream` (several queries as one result), `Describe`/`DescribeGlobal` (REST or Tooling), `ToolingDeploy`, plus `Columns`/`FlattenRecords`/`Field` record helpers. |
 | `pkg/mdapi` | Metadata API SOAP client: `Deploy`/`DeployAndWait`, `Retrieve`/`RetrieveAndWait`, `DescribeMetadata`, and zip/manifest helpers. |
 | `pkg/source` | Source-format ↔ metadata-format conversion (decompose/recompose, static resources). |
 | `pkg/project` | Locate and read the surrounding sfdx project. |

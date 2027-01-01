@@ -130,7 +130,17 @@ func apiError(status int, body []byte) error {
 	if msg == "" {
 		msg = http.StatusText(status)
 	}
-	return fmt.Errorf("salesforce API error (%d): %s", status, msg)
+	return &APIError{Status: status, Message: msg}
+}
+
+// APIError is an answer of Salesforce other than success.
+type APIError struct {
+	Status  int
+	Message string // the body, usually JSON
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("salesforce API error (%d): %s", e.Status, e.Message)
 }
 
 // LatestAPIVersion returns the highest API version ("v64.0") the org's instance

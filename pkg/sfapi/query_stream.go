@@ -72,21 +72,35 @@ func (c *Client) QueryStream(ctx context.Context, soql string, tooling bool, onP
 // back-pressures the fetching. This cannot deadlock: slots are taken in group
 // order, so the group emit is waiting for always already owns one.
 func (c *Client) streamPagesComposite(ctx context.Context, first QueryResult, emit func([]json.RawMessage) error) error {
+	pageURLs, err := nextPageURLs(first)
+	if err != nil {
+		return err
+	}
+	return c.streamPageURLs(ctx, pageURLs, emit)
+}
+
+// nextPageURLs derives the locators of all pages after the first one.
+func nextPageURLs(first QueryResult) ([]string, error) {
 	next := first.NextRecordsURL
 	dash := strings.LastIndex(next, "-")
 	if dash < 0 {
-		return fmt.Errorf("unexpected nextRecordsUrl format: %q", next)
+		return nil, fmt.Errorf("unexpected nextRecordsUrl format: %q", next)
 	}
 	locatorBase := next[:dash]
 	pageSize, err := strconv.Atoi(next[dash+1:])
 	if err != nil || pageSize <= 0 {
-		return fmt.Errorf("unexpected nextRecordsUrl offset in %q", next)
+		return nil, fmt.Errorf("unexpected nextRecordsUrl offset in %q", next)
 	}
 
 	pageURLs := []string{next}
 	for off := pageSize * 2; off < first.TotalSize; off += pageSize {
 		pageURLs = append(pageURLs, fmt.Sprintf("%s-%d", locatorBase, off))
 	}
+	return pageURLs, nil
+}
+
+// streamPageURLs fetches pages in groups and emits them in order (see streamPagesComposite).
+func (c *Client) streamPageURLs(ctx context.Context, pageURLs []string, emit func([]json.RawMessage) error) error {
 	groups := chunkRamp(pageURLs, MaxBatchSubrequests)
 
 	type groupResult struct {
